@@ -1,0 +1,89 @@
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+import pandas as pd
+
+# Parameters
+num_participants = 10
+num_trials = 100
+practice_trials = 10
+stroop_effects = []
+all_data = []
+
+np.random.seed(42)  # For reproducibility
+
+# Simulate data
+for pid in range(num_participants):
+    # Unique RT parameters per participant
+    mean_congruent = np.random.normal(500, 30)
+    mean_incongruent = mean_congruent + np.random.normal(40, 10)  # Stroop effect
+    std_congruent = np.random.uniform(30, 60)
+    std_incongruent = std_congruent + np.random.uniform(5, 15)
+
+    # Generate trials
+    conditions = np.random.choice(['congruent', 'incongruent'], size=num_trials)
+    rts = []
+    for cond in conditions:
+        if cond == 'congruent':
+            rt = np.random.normal(mean_congruent, std_congruent)
+        else:
+            rt = np.random.normal(mean_incongruent, std_incongruent)
+        rts.append(rt)
+
+    # Remove practice trials
+    conditions = conditions[practice_trials:]
+    rts = rts[practice_trials:]
+
+    # Store data
+    df = pd.DataFrame({
+        'participant': pid,
+        'condition': conditions,
+        'rt': rts,
+        'trial': np.arange(len(rts))
+    })
+    all_data.append(df)
+
+    # Compute individual Stroop effect
+    mean_rt_congruent = df[df['condition'] == 'congruent']['rt'].mean()
+    mean_rt_incongruent = df[df['condition'] == 'incongruent']['rt'].mean()
+    stroop_effects.append(mean_rt_incongruent - mean_rt_congruent)
+
+# Combine all data
+full_df = pd.concat(all_data)
+
+#  Plot individual Stroop effects
+plt.figure(figsize=(10, 6))
+sns.barplot(x=list(range(num_participants)), y=stroop_effects)
+plt.xlabel('Participant')
+plt.ylabel('Stroop Effect (ms)')
+plt.title('Individual Stroop Effects')
+plt.show()
+
+#  Plot group average RTs
+group_means = full_df.groupby('condition')['rt'].mean()
+plt.figure(figsize=(6, 4))
+sns.barplot(x=group_means.index, y=group_means.values)
+plt.ylabel('Mean RT (ms)')
+plt.title('Group Average RTs by Condition')
+plt.show()
+
+#  Bonus: Stroop effect over time
+window_size = 20
+stroop_over_time = []
+
+for start in range(0, num_trials - practice_trials - window_size + 1, window_size):
+    window_df = full_df[(full_df['trial'] >= start) & (full_df['trial'] < start + window_size)]
+    mean_cong = window_df[window_df['condition'] == 'congruent']['rt'].mean()
+    mean_incong = window_df[window_df['condition'] == 'incongruent']['rt'].mean()
+    stroop_over_time.append(mean_incong - mean_cong)
+
+plt.figure(figsize=(8, 5))
+mean_effect = np.mean(stroop_over_time)
+std_effect = np.std(stroop_over_time)
+plt.plot(range(len(stroop_over_time)), stroop_over_time, marker='o')
+plt.axhline(mean_effect, color='r', linestyle='--', label=f'Mean Stroop Effect: {mean_effect:.2f} ms')
+plt.xlabel(f'Time Window ({window_size} trials each)')
+plt.ylabel('Stroop Effect (ms)')
+plt.title('Stroop Effect Over Time')
+plt.grid(True)
+plt.show()
